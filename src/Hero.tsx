@@ -77,6 +77,9 @@ export function Hero({ animate, lenis, onJump }: { animate: boolean; lenis: RefO
       const scene = await createScene(canvas.current!, display.current!, surfaces)
       if (dead) return scene.dispose()
       let raf = 0
+      let due = false
+      let lastY = 0
+      let moved = 0
       let visible = true
       let last = performance.now()
       let slow = 0
@@ -140,6 +143,18 @@ export function Hero({ animate, lenis, onJump }: { animate: boolean; lenis: RefO
         scene.frame(dt, st.current)
         // Every 50 frames: if many took clearly longer than this screen allows, draw with fewer pixels.
         if (++frames < 120 || dt > 0.2) return
+        // Changing the resolution costs a visible pause, so it waits until the page stands still.
+        if (due) {
+          if (scrollY !== lastY) {
+            lastY = scrollY
+            moved = now
+          }
+          if (now - moved < 500) return
+          due = false
+          frames = 0
+          scene.soften()
+          return
+        }
         times.push(dt)
         if (times.length < 50) return
         times.sort((a, b) => a - b)
@@ -148,9 +163,10 @@ export function Hero({ animate, lenis, onJump }: { animate: boolean; lenis: RefO
         slow = (mean > best * 1.3 && mean > 0.0105) || mean > 0.021 ? slow + 1 : 0
         times = []
         if (slow < 2) return
-        scene.soften()
+        due = true
+        lastY = scrollY
+        moved = now
         slow = 0
-        frames = 0
       }
       const io = new IntersectionObserver(([e]) => {
         visible = e.isIntersecting
